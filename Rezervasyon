@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Rezervasyon" />
+  <meta name="theme-color" content="#d4af37" />
+  <title>Bar Rezervasyon</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #0d0d0f; }
+    body { font-family: 'DM Sans', sans-serif; color: #e8e4dc; overscroll-behavior: none; }
+    ::-webkit-scrollbar { width: 0; }
+    input, select, textarea { outline: none; font-family: 'DM Sans', sans-serif; }
+    .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+    .card:active { background: rgba(255,255,255,0.07); }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .btn { border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-weight: 600; transition: all 0.2s; }
+    .ifield { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 12px 14px; color: #e8e4dc; font-size: 16px; width: 100%; }
+    .ifield:focus { border-color: rgba(212,175,55,0.5); background: rgba(255,255,255,0.08); }
+    .overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.75); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+    .sheet { background: #161618; border-radius: 24px 24px 0 0; padding: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); width: 100%; max-height: 90vh; overflow-y: auto; border-top: 1px solid rgba(255,255,255,0.1); }
+    .navbtn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; cursor: pointer; background: none; border: none; color: rgba(255,255,255,0.35); font-family: 'DM Sans', sans-serif; font-size: 10px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; transition: color 0.2s; }
+    .navbtn.act { color: #d4af37; }
+    .stitle { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; }
+    .lbl { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+    .divider { height: 1px; background: rgba(255,255,255,0.07); margin: 16px 0; }
+    .gbtn { width: 100%; padding: 15px; border-radius: 16px; background: linear-gradient(135deg, #d4af37, #b8962a); color: #0d0d0f; font-size: 15px; font-weight: 700; }
+    .daybar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 20px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .daybar::-webkit-scrollbar { display: none; }
+    .daybtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 44px; padding: 8px 6px; border-radius: 14px; cursor: pointer; border: 1px solid transparent; transition: all 0.2s; background: rgba(255,255,255,0.04); flex-shrink: 0; }
+    .daybtn.sel { background: #d4af37; border-color: #d4af37; }
+    .daybtn.today:not(.sel) { border-color: rgba(212,175,55,0.45); }
+    .daybtn.past:not(.sel) { opacity: 0.45; }
+    .segtab { flex: 1; padding: 8px 4px; border-radius: 10px; font-size: 12px; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .masagrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .masabox { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; border: 1px solid transparent; }
+    select { -webkit-appearance: none; appearance: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+    }
+  </script>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    const storage = {
+      get: (key) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; } },
+      set: (key, val) => { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch { return false; } }
+    };
+
+    function haftaninGunleri() {
+      const bugun = new Date(); bugun.setHours(0,0,0,0);
+      const pzt = new Date(bugun);
+      const gun = bugun.getDay();
+      pzt.setDate(bugun.getDate() + (gun === 0 ? -6 : 1 - gun));
+      return Array.from({length:7}, (_,i) => { const d = new Date(pzt); d.setDate(pzt.getDate()+i); return d.toISOString().slice(0,10); });
+    }
+    const bugunStr = () => new Date().toISOString().slice(0,10);
+    const gunKisa = (t) => ["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"][new Date(t+"T00:00:00").getDay()];
+    const gunNo = (t) => t.slice(8);
+
+    const BOLUMLER = [
+      { id:"bahce", ad:"Bahçe",    icon:"🌿", renk:"#4caf7d", bg:"rgba(76,175,125,0.1)",  border:"rgba(76,175,125,0.25)" },
+      { id:"bar",   ad:"Bar",      icon:"🍸", renk:"#d4af37", bg:"rgba(212,175,55,0.1)",  border:"rgba(212,175,55,0.25)" },
+      { id:"ic",    ad:"İç Mekan", icon:"🪑", renk:"#7b8cde", bg:"rgba(123,140,222,0.1)", border:"rgba(123,140,222,0.25)" },
+    ];
+
+    const MASALAR = (() => {
+      const arr = [];
+      for (let i=1;i<=20;i++) arr.push({id:`bahce-${i}`,no:i,bolum:"bahce",kapasite:i<=10?2:i<=16?4:6});
+      for (let i=1;i<=15;i++) arr.push({id:`bar-${i}`,  no:i,bolum:"bar",  kapasite:i<=8?2:i<=13?4:6});
+      for (let i=1;i<=15;i++) arr.push({id:`ic-${i}`,   no:i,bolum:"ic",   kapasite:i<=6?2:i<=12?4:8});
+      return arr;
+    })();
+
+    const SAATLER = ["18:00","18:30","19:00","19:30","20:00","20:30","21:00","21:30","22:00","22:30","23:00","23:30"];
+    const bugun = bugunStr();
+
+    const DEF_MUST = [
+      {id:1,ad:"Zeynep Arslan",telefon:"0532 111 2233",email:"zeynep@mail.com",not:"Fıstık alerjisi var",ziyaretSayisi:7,sonZiyaret:"2026-03-10"},
+      {id:2,ad:"Mert Yıldız",  telefon:"0541 444 5566",email:"mert@mail.com",  not:"VIP müşteri, köşe masa tercih eder",ziyaretSayisi:14,sonZiyaret:"2026-03-12"},
+      {id:3,ad:"Ayşe Kaya",    telefon:"0555 777 8899",email:"ayse@mail.com",  not:"",ziyaretSayisi:3,sonZiyaret:"2026-02-28"},
+    ];
+    const DEF_REZ = [
+      {id:1,musteriId:2,masaId:"bahce-4",tarih:bugun,saat:"21:00",kisiSayisi:5,durum:"onaylı",  not:"Doğum günü kutlaması"},
+      {id:2,musteriId:1,masaId:"bar-2",  tarih:bugun,saat:"20:00",kisiSayisi:2,durum:"onaylı",  not:""},
+      {id:3,musteriId:3,masaId:"ic-5",   tarih:bugun,saat:"19:30",kisiSayisi:3,durum:"beklemede",not:"Menü önerisi istiyor"},
+    ];
+
+    const dRenk = (d) => d==="onaylı"?"#00e5a0":d==="beklemede"?"#f5a623":"#ff4d6d";
+    const dBg   = (d) => d==="onaylı"?"rgba(0,229,160,0.12)":d==="beklemede"?"rgba(245,166,35,0.12)":"rgba(255,77,109,0.12)";
+
+    const masaBilgi = (masaId) => {
+      const m = MASALAR.find(x=>x.id===masaId);
+      if (!m) return "-";
+      const b = BOLUMLER.find(b=>b.id===m.bolum);
+      return `${b.icon} ${b.ad} · Masa ${m.no}`;
+    };
+
+    function App() {
+      const HAFTA = haftaninGunleri();
+      const [ekran, setEkran] = useState("rezervasyonlar");
+      const [rezervasyonlar, setRezerv] = useState([]);
+      const [musteriler, setMust] = useState([]);
+      const [yukleniyor, setYukleniyor] = useState(true);
+      const [syncMsg, setSyncMsg] = useState(null);
+      const [filtreTarih, setFiltreTarih] = useState(bugun);
+      const [seciliRez, setSeciliRez] = useState(null);
+      const [seciliMust, setSeciliMust] = useState(null);
+      const [yeniRezForm, setYeniRezForm] = useState(false);
+      const [yeniMustForm, setYeniMustForm] = useState(false);
+      const [form, setForm] = useState({musteriId:"",bolum:"bahce",masaId:"",tarih:bugun,saat:"20:00",kisiSayisi:2,not:""});
+      const [mustForm, setMustForm] = useState({ad:"",telefon:"",email:"",not:""});
+      const [arama, setArama] = useState("");
+      const [masaBolum, setMasaBolum] = useState("bahce");
+
+      useEffect(() => {
+        const r = storage.get("bar:rezervasyonlar");
+        const m = storage.get("bar:musteriler");
+        setRezerv(r || DEF_REZ);
+        setMust(m || DEF_MUST);
+        setYukleniyor(false);
+      }, []);
+
+      const showSync = (ok) => { setSyncMsg(ok?"✓ Kaydedildi":"⚠ Kayıt hatası"); setTimeout(()=>setSyncMsg(null),2000); };
+      const saveRezerv = (data) => { setRezerv(data); showSync(storage.set("bar:rezervasyonlar", data)); };
+      const saveMust   = (data) => { setMust(data);   showSync(storage.set("bar:musteriler",    data)); };
+
+      const musteriAd = (id) => musteriler.find(m=>m.id===id)?.ad || "-";
+      const filtreliRez = rezervasyonlar.filter(r=>r.tarih===filtreTarih);
+      const haftaRez = HAFTA.map(t=>rezervasyonlar.filter(r=>r.tarih===t).length);
+      const aramaliMust = musteriler.filter(m=>m.ad.toLowerCase().includes(arama.toLowerCase())||m.telefon.includes(arama));
+
+      const rezervasyonEkle = () => {
+        if (!form.musteriId||!form.masaId) return;
+        const yeni = {id:Date.now(),...form,musteriId:+form.musteriId,kisiSayisi:+form.kisiSayisi,durum:"onaylı"};
+        saveRezerv([...rezervasyonlar,yeni]);
+        setYeniRezForm(false);
+        setForm({musteriId:"",bolum:"bahce",masaId:"",tarih:filtreTarih,saat:"20:00",kisiSayisi:2,not:""});
+      };
+      const musteriEkle = () => {
+        if (!mustForm.ad) return;
+        saveMust([...musteriler,{id:Date.now(),...mustForm,ziyaretSayisi:0,sonZiyaret:"-"}]);
+        setYeniMustForm(false);
+        setMustForm({ad:"",telefon:"",email:"",not:""});
+      };
+
+      // Safe area için padding
+      const safeTop = "env(safe-area-inset-top, 0px)";
+      const safeBot = "env(safe-area-inset-bottom, 0px)";
+
+      if (yukleniyor) return (
+        <div style={{position:"fixed",inset:0,background:"#0d0d0f",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16}}>
+          <span style={{fontSize:40}}>🍸</span>
+          <div style={{fontSize:13,color:"rgba(212,175,55,0.7)",letterSpacing:2,textTransform:"uppercase"}}>Yükleniyor...</div>
+        </div>
+      );
+
+      return (
+        <div style={{background:"#0d0d0f",minHeight:"100vh",maxWidth:430,margin:"0 auto",position:"relative"}}>
+
+          {syncMsg && (
+            <div style={{position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",background:syncMsg.startsWith("✓")?"rgba(0,229,160,0.15)":"rgba(255,77,109,0.15)",border:`1px solid ${syncMsg.startsWith("✓")?"rgba(0,229,160,0.3)":"rgba(255,77,109,0.3)"}`,borderRadius:20,padding:"8px 18px",fontSize:13,fontWeight:600,color:syncMsg.startsWith("✓")?"#00e5a0":"#ff4d6d",zIndex:200,backdropFilter:"blur(10px)",whiteSpace:"nowrap"}}>
+              {syncMsg}
+            </div>
+          )}
+
+          {/* Header */}
+          <div style={{padding:`calc(${safeTop} + 36px) 24px 0`,background:"linear-gradient(180deg, rgba(212,175,55,0.08) 0%, transparent 100%)"}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+              <div>
+                <div style={{fontSize:11,color:"rgba(212,175,55,0.7)",letterSpacing:"2px",textTransform:"uppercase",fontWeight:600,marginBottom:4}}>
+                  Personel Paneli &nbsp;·&nbsp; <span style={{color:"#00e5a0"}}>●</span> Aktif
+                </div>
+                <div className="stitle">
+                  {ekran==="rezervasyonlar"?"Rezervasyonlar":ekran==="musteriler"?"Müşteriler":"Masalar"}
+                </div>
+              </div>
+              <div style={{width:42,height:42,background:"rgba(212,175,55,0.12)",borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",border:"1px solid rgba(212,175,55,0.2)"}}>
+                <span style={{fontSize:20}}>🍸</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div style={{padding:"20px 24px 120px",overflowY:"auto",maxHeight:"calc(100vh - 100px)"}}>
+
+            {ekran==="rezervasyonlar" && (<>
+              <div className="daybar">
+                {HAFTA.map((t,i) => {
+                  const sel=filtreTarih===t, gecmis=t<bugun, bugunku=t===bugun;
+                  return (
+                    <button key={t} onClick={()=>setFiltreTarih(t)} className={`daybtn${sel?" sel":""}${bugunku?" today":""}${gecmis?" past":""}`}>
+                      <span style={{fontSize:10,fontWeight:600,letterSpacing:"0.5px",textTransform:"uppercase",color:sel?"#0d0d0f":bugunku?"#d4af37":"rgba(255,255,255,0.45)"}}>{gunKisa(t)}</span>
+                      <span style={{fontSize:18,fontWeight:700,lineHeight:1,color:sel?"#0d0d0f":"#e8e4dc"}}>{gunNo(t)}</span>
+                      <div style={{width:5,height:5,borderRadius:"50%",marginTop:2,background:sel?"rgba(13,13,15,0.4)":haftaRez[i]>0?"#d4af37":"transparent"}} />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:20}}>
+                {BOLUMLER.map(b => {
+                  const cnt = filtreliRez.filter(r=>MASALAR.find(x=>x.id===r.masaId)?.bolum===b.id).length;
+                  return (
+                    <div key={b.id} style={{background:b.bg,border:`1px solid ${b.border}`,borderRadius:12,padding:"12px 8px",textAlign:"center"}}>
+                      <div style={{fontSize:16,marginBottom:2}}>{b.icon}</div>
+                      <div style={{fontSize:20,fontWeight:700,color:b.renk}}>{cnt}</div>
+                      <div style={{fontSize:10,color:"rgba(255,255,255,0.4)",marginTop:1}}>{b.ad}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{fontSize:12,color:"rgba(255,255,255,0.35)",marginBottom:12}}>
+                {filtreTarih===bugun?"Bugün":`${gunKisa(filtreTarih)}, ${filtreTarih.slice(5).replace("-","/")} `}
+                {filtreTarih<bugun && <span style={{color:"rgba(255,77,109,0.6)",marginLeft:8}}>· Geçmiş</span>}
+              </div>
+
+              {filtreliRez.length===0 ? (
+                <div style={{textAlign:"center",padding:"40px 0",color:"rgba(255,255,255,0.2)"}}>
+                  <div style={{fontSize:32,marginBottom:8}}>🪑</div>
+                  Bu gün için rezervasyon yok
+                </div>
+              ) : (
+                BOLUMLER.map(b => {
+                  const bolumRez = [...filtreliRez].filter(r=>MASALAR.find(x=>x.id===r.masaId)?.bolum===b.id).sort((a,c)=>a.saat.localeCompare(c.saat));
+                  if (!bolumRez.length) return null;
+                  return (
+                    <div key={b.id} style={{marginBottom:20}}>
+                      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+                        <div style={{width:28,height:28,borderRadius:8,background:b.bg,border:`1px solid ${b.border}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14}}>{b.icon}</div>
+                        <span style={{fontSize:13,fontWeight:600,color:b.renk}}>{b.ad}</span>
+                        <span style={{fontSize:11,color:"rgba(255,255,255,0.3)",marginLeft:"auto"}}>{bolumRez.length} rezervasyon</span>
+                      </div>
+                      {bolumRez.map(r => (
+                        <div key={r.id} className="card" style={{borderLeft:`3px solid ${b.renk}`,borderRadius:"0 16px 16px 0"}} onClick={()=>setSeciliRez(r)}>
+                          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                            <div>
+                              <div style={{fontSize:15,fontWeight:600,marginBottom:2}}>{musteriAd(r.musteriId)}</div>
+                              <div style={{fontSize:12,color:"rgba(255,255,255,0.4)"}}>
+                                {(()=>{const m=MASALAR.find(x=>x.id===r.masaId);return m?`Masa ${m.no}`:"-";})()}
+                              </div>
+                            </div>
+                            <span className="pill" style={{background:dBg(r.durum),color:dRenk(r.durum)}}>
+                              {r.durum==="onaylı"?"✓":"⏳"} {r.durum}
+                            </span>
+                          </div>
+                          <div style={{display:"flex",gap:14}}>
+                            <span style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>🕐 {r.saat}</span>
+                            <span style={{fontSize:13,color:"rgba(255,255,255,0.5)"}}>👥 {r.kisiSayisi} kişi</span>
+                            {r.not && <span style={{fontSize:13,color:"rgba(212,175,55,0.7)"}}>📝</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })
+              )}
+              <button onClick={()=>{setForm({...form,tarih:filtreTarih});setYeniRezForm(true);}} className="btn gbtn" style={{marginTop:4}}>+ Yeni Rezervasyon</button>
+            </>)}
+
+            {ekran==="musteriler" && (<>
+              <input className="ifield" placeholder="🔍  Ad veya telefon ara..." value={arama} onChange={e=>setArama(e.target.value)} style={{marginBottom:16}} />
+              {aramaliMust.map(m => (
+                <div key={m.id} className="card" onClick={()=>setSeciliMust(m)}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:m.not?8:0}}>
+                    <div>
+                      <div style={{fontSize:15,fontWeight:600}}>{m.ad}</div>
+                      <div style={{fontSize:12,color:"rgba(255,255,255,0.4)",marginTop:1}}>{m.telefon}</div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{fontSize:20,fontWeight:700,color:"#d4af37"}}>{m.ziyaretSayisi}</div>
+                      <div style={{fontSize:10,color:"rgba(255,255,255,0.3)"}}>ziyaret</div>
+                    </div>
+                  </div>
+                  {m.not && <div style={{fontSize:12,background:"rgba(212,175,55,0.08)",border:"1px solid rgba(212,175,55,0.15)",borderRadius:8,padding:"6px 10px",color:"rgba(212,175,55,0.8)"}}>📌 {m.not}</div>}
+                </div>
+              ))}
+              <button onClick={()=>setYeniMustForm(true)} className="btn gbtn" style={{marginTop:12}}>+ Yeni Müşteri</button>
+            </>)}
+
+            {ekran==="masalar" && (<>
+              <div style={{display:"flex",gap:6,marginBottom:20,background:"rgba(255,255,255,0.04)",borderRadius:14,padding:4}}>
+                {BOLUMLER.map(b => (
+                  <button key={b.id} onClick={()=>setMasaBolum(b.id)} className="segtab" style={{background:masaBolum===b.id?b.bg:"transparent",color:masaBolum===b.id?b.renk:"rgba(255,255,255,0.4)",border:`1px solid ${masaBolum===b.id?b.border:"transparent"}`}}>
+                    {b.icon} {b.ad}
+                  </button>
+                ))}
+              </div>
+              {(()=>{
+                const b = BOLUMLER.find(x=>x.id===ma
